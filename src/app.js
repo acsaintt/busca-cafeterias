@@ -39,22 +39,53 @@ async function geocode(text) {
 }
 
 // ---------- Cafeterias via Overpass ----------
-async function fetchCafes([lat, lon], radius) {
-  const query = `[out:json][timeout:25];nwr["amenity"="cafe"](around:${radius},${lat},${lon});out center tags 100;`;
-  for (const endpoint of OVERPASS) {
+const MAX_RADIUS = 5000;          // sempre busca o maior raio uma vez; o filtro de raio é local
+const CACHE_TTL = 12 * 60 * 60 * 1000;
+
+// Dispara o 1º servidor; se demorar, dispara os outros em seguida. Vence o primeiro que responder.
+function overpass(query) {
+  const body = "data=" + encodeURIComponent(query);
+  const ctrls = [];
+  let done = false;
+  const attempt = async (url) => {
+    const c = new AbortController(); ctrls.push(c);
+    const timer = setTimeout(() => c.abort(), 15000);
     try {
-      const res = await fetch(endpoint, {
-        method: "POST",
+      const res = await fetch(url, {
+        method: "POST", body, signal: c.signal,
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: "data=" + encodeURIComponent(query),
       });
-      if (!res.ok) continue;
+      if (!res.ok) throw new Error("http " + res.status);
       const data = await res.json();
-      if (data.remark && /runtime error|timed out|timeout/i.test(data.remark)) continue;
-      return data.elements.map(parse).filter(Boolean);
-    } catch { /* tenta o próximo servidor */ }
-  }
-  throw new Error("overpass");
+      if (data.remark && /runtime error|timed out|timeout/i.test(data.remark)) throw new Error("remark");
+      return data;
+    } finally { clearTimeout(timer); }
+  };
+  const tries = OVERPASS.map((url, i) => new Promise((resolve, reject) => {
+    setTimeout(() => (done ? reject(new Error("skipped")) : attempt(url).then(resolve, reject)), i * 2000);
+  }));
+  return Promise.any(tries)
+    .catch(() => { throw new Error("overpass"); })
+    .finally(() => { done = true; ctrls.forEach((c) => c.abort()); });
+}
+
+async function fetchCafes([lat, lon]) {
+  const key = `cafes:${lat.toFixed(3)},${lon.toFixed(3)}`;
+  try {
+    const hit = JSON.parse(localStorage.getItem(key));
+    if (hit && Date.now() - hit.t < CACHE_TTL) return hit.list;
+  } catch { /* sem cache */ }
+
+  // Caixa (bbox) é muito mais rápida que "around"; a distância exata é calculada no navegador
+  const dLat = MAX_RADIUS / 111320;
+  const dLon = MAX_RADIUS / (111320 * Math.cos((lat * Math.PI) / 180));
+  const bbox = [lat - dLat, lon - dLon, lat + dLat, lon + dLon].map((n) => n.toFixed(5)).join(",");
+  const query = `[out:json][timeout:12];nwr["amenity"="cafe"](${bbox});out center tags 300;`;
+
+  const data = await overpass(query);
+  const list = data.elements.map(parse).filter(Boolean);
+  try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), list })); } catch { /* cheio */ }
+  return list;
 }
 
 function parse(el) {
@@ -72,7 +103,6 @@ function parse(el) {
     wifi: ["wlan", "wifi", "yes"].includes(t.internet_access),
     outdoor: t.outdoor_seating === "yes",
     website: safeUrl(t.website ?? t["contact:website"]),
-    distance: haversine(center, [lat, lon]),
   };
 }
 
@@ -94,26 +124,29 @@ let placeLabel = "";
 
 async function search({ text, coords }) {
   try {
-    setStatus("Buscando…");
     if (coords) {
       center = coords; placeLabel = "sua localização";
     } else {
+      setStatus("Procurando o local…");
       const g = await geocode(text);
       if (!g) return setStatus("Local não encontrado. Tente incluir a cidade, como “Pinheiros, São Paulo”.");
       center = g.coords; placeLabel = g.label.split(",").slice(0, 3).join(",");
     }
-    map.setView(center, 14);
+    map.setView(center, 14);               // o mapa já se move enquanto os dados chegam
+    setStatus("Buscando cafeterias…");
 
+    const raw = await fetchCafes(center);
+    cafes = raw.map((c) => ({ ...c, distance: haversine(center, [c.lat, c.lon]) }));
+
+    // nada no raio escolhido: usa o menor raio que tenha resultado (sem nova consulta)
     let radius = parseInt(els.radius.value, 10);
-    cafes = await fetchCafes(center, radius);
     const steps = [...els.radius.options].map((o) => parseInt(o.value, 10));
-    while (!cafes.length) {            // nada por perto: amplia o raio automaticamente
+    while (!cafes.some((c) => c.distance <= radius)) {
       const next = steps.find((r) => r > radius);
       if (!next) break;
       radius = next;
-      els.radius.value = String(radius);
-      cafes = await fetchCafes(center, radius);
     }
+    els.radius.value = String(radius);
     render(true);
   } catch (err) {
     console.error(err);
@@ -125,7 +158,9 @@ async function search({ text, coords }) {
 
 // ---------- Renderização ----------
 function visible() {
-  let list = cafes.filter((c) => (!els.wifi.checked || c.wifi) && (!els.outdoor.checked || c.outdoor));
+  const radius = parseInt(els.radius.value, 10);
+  let list = cafes.filter((c) => c.distance <= radius &&
+    (!els.wifi.checked || c.wifi) && (!els.outdoor.checked || c.outdoor));
   list.sort(els.sort.value === "name"
     ? (a, b) => a.name.localeCompare(b.name, "pt-BR")
     : (a, b) => a.distance - b.distance);
@@ -147,7 +182,7 @@ function render(fit) {
   const raio = els.radius.selectedOptions[0].text;
   if (list.length) {
     setStatus(`${list.length} cafeteria${list.length > 1 ? "s" : ""} em até ${raio} de ${placeLabel}.`);
-  } else if (cafes.length) {
+  } else if (cafes.some((c) => c.distance <= parseInt(els.radius.value, 10))) {
     setStatus("Nenhuma cafeteria com esses filtros. Poucas têm Wi-Fi ou mesas ao ar livre cadastrados no OpenStreetMap; tente desmarcar.");
   } else {
     setStatus(`Nenhuma cafeteria mapeada em até ${raio} de ${placeLabel}. Confira se o local está certo e inclua a cidade na busca.`);
@@ -214,4 +249,4 @@ els.locate.addEventListener("click", () => {
 });
 
 [els.wifi, els.outdoor, els.sort].forEach((x) => x.addEventListener("change", () => cafes.length && render(false)));
-els.radius.addEventListener("change", () => center && search({ coords: center }));
+els.radius.addEventListener("change", () => cafes.length && render(true));
