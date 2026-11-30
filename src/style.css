@@ -47,16 +47,10 @@ button.link { background: none; border: 0; color: var(--brand); padding: .5rem 0
 .card.active { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand); }
 .card h2 { font-size: 1.05rem; font-weight: 600; }
 .card .meta { display: flex; gap: .75rem; align-items: center; margin-top: .3rem; font-size: .875rem; color: var(--muted); }
-.rating { color: var(--crema); font-weight: 700; }
-.badge { padding: .1rem .5rem; border-radius: 99px; font-size: .75rem; font-weight: 700; }
-.badge.open { background: color-mix(in srgb, var(--brand) 18%, transparent); color: var(--brand); }
-.badge.closed { background: color-mix(in srgb, var(--muted) 18%, transparent); color: var(--muted); }
 .card address { font-style: normal; font-size: .875rem; margin-top: .3rem; }
 .card a { font-size: .875rem; color: var(--brand); font-weight: 500; }
 
-dialog { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); max-width: 420px; }
 dialog form { display: grid; gap: .75rem; }
-dialog p { margin: 0; color: var(--muted); font-size: .9rem; }
 dialog::backdrop { background: rgb(0 0 0 / .5); }
 
 @media (max-width: 760px) {
@@ -64,3 +58,12 @@ dialog::backdrop { background: rgb(0 0 0 / .5); }
   #map { order: -1; min-height: 0; }
   .panel { border-right: 0; }
 }
+
+.dist { font-weight: 700; color: var(--ink); }
+.tags { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .45rem; }
+.tag { padding: .1rem .55rem; border-radius: 99px; font-size: .75rem; font-weight: 700;
+  background: color-mix(in srgb, var(--brand) 16%, transparent); color: var(--brand); }
+.hours { font-size: .8rem; color: var(--muted); margin-top: .3rem; }
+.links { display: flex; gap: 1rem; margin-top: .4rem; }
+.credit { padding: .6rem 1.25rem; font-size: .75rem; color: var(--muted); border-top: 1px solid var(--line); }
+.credit a { color: inherit; }

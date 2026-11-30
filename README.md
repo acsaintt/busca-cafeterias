@@ -1,43 +1,55 @@
 # ☕ Busca de Cafeterias
 
-Mecanismo de busca de cafeterias em **JavaScript puro** (sem build, sem dependências) que usa dados em tempo real do **Google Maps** (Places API New).
+Mecanismo de busca de cafeterias em **JavaScript puro** (sem build, sem dependências no código), usando dados abertos e **100% gratuito**: sem chave de API, sem cartão de crédito.
+
+## Tecnologias
+
+- [Leaflet](https://leafletjs.com/) — mapa interativo
+- [OpenStreetMap](https://www.openstreetmap.org/) — mapa e dados de cafeterias
+- [Nominatim](https://nominatim.org/) — converte endereço digitado em coordenadas
+- [Overpass API](https://overpass-api.de/) — consulta as cafeterias mapeadas em volta do ponto
 
 ## Funcionalidades
 
 - Busca por bairro, cidade ou endereço
 - Busca pela sua localização atual
-- Mapa interativo com marcadores sincronizados com a lista
-- Filtros: abertas agora, nota mínima
-- Ordenação por relevância, nota ou número de avaliações
+- Raio de 1, 2,5 ou 5 km
+- Mapa com marcadores sincronizados com a lista
+- Filtros: Wi-Fi e mesas ao ar livre
+- Ordenação por distância ou nome
 - Tema claro/escuro automático
 
 ## Como rodar
 
-1. Crie uma chave de API no [Google Cloud Console](https://console.cloud.google.com/):
-   - Ative **Maps JavaScript API** e **Places API (New)**
-   - Crie uma chave em *APIs e serviços → Credenciais*
-   - **Restrinja a chave** por referenciador HTTP (ex.: `http://localhost:*` e `https://SEU-USUARIO.github.io/*`) e apenas a essas duas APIs
-2. Sirva a pasta com qualquer servidor estático:
-   ```bash
-   npx serve .
-   # ou
-   python3 -m http.server 8000
-   ```
-3. Abra o endereço no navegador e cole sua chave quando solicitado. Ela fica salva só no `localStorage` do seu navegador — nenhuma chave vai para o repositório.
+Sirva a pasta com qualquer servidor estático:
+
+```bash
+npx serve .
+# ou
+python3 -m http.server 8000
+```
+
+Abra `http://localhost:8000`. Não é preciso configurar nada.
 
 ## Publicar no GitHub Pages
 
-*Settings → Pages → Deploy from a branch → `main` / `(root)`*. O site fica em `https://SEU-USUARIO.github.io/busca-cafeterias/`.
+*Settings → Pages → Deploy from a branch → `main` / `(root)`*.
+
+## Observações
+
+- Os dados são colaborativos: nem toda cafeteria está mapeada e nem todas têm horário, Wi-Fi ou site cadastrados.
+- Os serviços públicos do Nominatim e do Overpass têm limites de uso justo. Este projeto é leve e pensado para uso pessoal ou de portfólio. Para alto tráfego, use servidores próprios.
+- Quer melhorar os dados? Adicione ou corrija cafeterias em [openstreetmap.org](https://www.openstreetmap.org/).
 
 ## Estrutura
 
 ```
 index.html
 src/
-  app.js     # lógica: carregamento do Maps, busca, filtros, renderização
+  app.js
   style.css
 ```
 
 ## Licença
 
-MIT
+MIT. Dados © colaboradores do OpenStreetMap (ODbL).
