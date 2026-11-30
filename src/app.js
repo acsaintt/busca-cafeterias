@@ -3,6 +3,7 @@ const NOMINATIM = "https://nominatim.openstreetmap.org/search";
 const OVERPASS = [
   "https://overpass-api.de/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
 ];
 const DEFAULT_CENTER = [-23.5505, -46.6333]; // São Paulo
 
@@ -27,11 +28,14 @@ const setStatus = (msg) => { els.status.textContent = msg; };
 
 // ---------- Geocodificação (endereço -> coordenadas) ----------
 async function geocode(text) {
-  const url = `${NOMINATIM}?q=${encodeURIComponent(text)}&format=jsonv2&limit=1&accept-language=pt-BR`;
+  // Dá preferência a resultados perto da área que está no mapa (evita "Pinheiros" de outro estado)
+  const b = map.getBounds().pad(1);
+  const viewbox = [b.getWest(), b.getNorth(), b.getEast(), b.getSouth()].join(",");
+  const url = `${NOMINATIM}?q=${encodeURIComponent(text)}&format=jsonv2&limit=1&accept-language=pt-BR&viewbox=${viewbox}`;
   const res = await fetch(url);
   if (!res.ok) throw new Error("geocode");
   const [hit] = await res.json();
-  return hit ? [parseFloat(hit.lat), parseFloat(hit.lon)] : null;
+  return hit ? { coords: [parseFloat(hit.lat), parseFloat(hit.lon)], label: hit.display_name } : null;
 }
 
 // ---------- Cafeterias via Overpass ----------
@@ -46,6 +50,7 @@ async function fetchCafes([lat, lon], radius) {
       });
       if (!res.ok) continue;
       const data = await res.json();
+      if (data.remark && /runtime error|timed out|timeout/i.test(data.remark)) continue;
       return data.elements.map(parse).filter(Boolean);
     } catch { /* tenta o próximo servidor */ }
   }
@@ -85,15 +90,33 @@ function haversine([la1, lo1], [la2, lo2]) {
 const fmtDist = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`);
 
 // ---------- Busca ----------
+let placeLabel = "";
+
 async function search({ text, coords }) {
   try {
     setStatus("Buscando…");
-    center = coords ?? (await geocode(text));
-    if (!center) return setStatus("Local não encontrado. Tente incluir a cidade no texto.");
+    if (coords) {
+      center = coords; placeLabel = "sua localização";
+    } else {
+      const g = await geocode(text);
+      if (!g) return setStatus("Local não encontrado. Tente incluir a cidade, como “Pinheiros, São Paulo”.");
+      center = g.coords; placeLabel = g.label.split(",").slice(0, 3).join(",");
+    }
     map.setView(center, 14);
-    cafes = await fetchCafes(center, parseInt(els.radius.value, 10));
+
+    let radius = parseInt(els.radius.value, 10);
+    cafes = await fetchCafes(center, radius);
+    const steps = [...els.radius.options].map((o) => parseInt(o.value, 10));
+    while (!cafes.length) {            // nada por perto: amplia o raio automaticamente
+      const next = steps.find((r) => r > radius);
+      if (!next) break;
+      radius = next;
+      els.radius.value = String(radius);
+      cafes = await fetchCafes(center, radius);
+    }
     render(true);
   } catch (err) {
+    console.error(err);
     setStatus(err.message === "overpass"
       ? "O servidor de dados está ocupado. Tente novamente em instantes."
       : "Não foi possível buscar agora. Verifique sua conexão.");
@@ -121,9 +144,14 @@ function render(fit) {
   L.circleMarker(center, { radius: 7, color: "#0f5c4d", fillOpacity: 0.9 }).bindTooltip("Ponto da busca").addTo(layer);
 
   const list = visible();
-  setStatus(list.length
-    ? `${list.length} cafeteria${list.length > 1 ? "s" : ""} encontrada${list.length > 1 ? "s" : ""}.`
-    : cafes.length ? "Nenhuma cafeteria com esses filtros." : "Nenhuma cafeteria mapeada aqui. Tente aumentar o raio.");
+  const raio = els.radius.selectedOptions[0].text;
+  if (list.length) {
+    setStatus(`${list.length} cafeteria${list.length > 1 ? "s" : ""} em até ${raio} de ${placeLabel}.`);
+  } else if (cafes.length) {
+    setStatus("Nenhuma cafeteria com esses filtros. Poucas têm Wi-Fi ou mesas ao ar livre cadastrados no OpenStreetMap; tente desmarcar.");
+  } else {
+    setStatus(`Nenhuma cafeteria mapeada em até ${raio} de ${placeLabel}. Confira se o local está certo e inclua a cidade na busca.`);
+  }
 
   const points = [center];
   for (const c of list) {
