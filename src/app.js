@@ -49,7 +49,7 @@ function overpass(query) {
   let done = false;
   const attempt = async (url) => {
     const c = new AbortController(); ctrls.push(c);
-    const timer = setTimeout(() => c.abort(), 15000);
+    const timer = setTimeout(() => c.abort(), 25000);
     try {
       const res = await fetch(url, {
         method: "POST", body, signal: c.signal,
@@ -59,6 +59,9 @@ function overpass(query) {
       const data = await res.json();
       if (data.remark && /runtime error|timed out|timeout/i.test(data.remark)) throw new Error("remark");
       return data;
+    } catch (err) {
+      console.warn(`Overpass falhou (${url}):`, err.message);
+      throw err;
     } finally { clearTimeout(timer); }
   };
   const tries = OVERPASS.map((url, i) => new Promise((resolve, reject) => {
@@ -69,23 +72,60 @@ function overpass(query) {
     .finally(() => { done = true; ctrls.forEach((c) => c.abort()); });
 }
 
+let usedFallback = false;
+
+function bboxOf(lat, lon) {
+  const dLat = MAX_RADIUS / 111320;
+  const dLon = MAX_RADIUS / (111320 * Math.cos((lat * Math.PI) / 180));
+  return { s: lat - dLat, w: lon - dLon, n: lat + dLat, e: lon + dLon };
+}
+
+// Plano B: o próprio Nominatim também lista cafés dentro de uma caixa (até 40 resultados)
+async function fetchViaNominatim([lat, lon]) {
+  const { s, w, n, e } = bboxOf(lat, lon);
+  const url = `${NOMINATIM}?amenity=cafe&format=jsonv2&limit=40&bounded=1&extratags=1` +
+    `&viewbox=${w},${n},${e},${s}&accept-language=pt-BR`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("nominatim");
+  return (await res.json()).map((h) => {
+    const t = h.extratags ?? {};
+    return {
+      id: `${h.osm_type}/${h.osm_id}`, lat: parseFloat(h.lat), lon: parseFloat(h.lon),
+      name: h.name || "Cafeteria sem nome",
+      address: (h.display_name ?? "").split(",").slice(1, 3).join(",").trim(),
+      hours: t.opening_hours,
+      wifi: ["wlan", "wifi", "yes"].includes(t.internet_access),
+      outdoor: t.outdoor_seating === "yes",
+      website: safeUrl(t.website ?? t["contact:website"]),
+    };
+  });
+}
+
 async function fetchCafes([lat, lon]) {
+  usedFallback = false;
   const key = `cafes:${lat.toFixed(3)},${lon.toFixed(3)}`;
   try {
     const hit = JSON.parse(localStorage.getItem(key));
     if (hit && Date.now() - hit.t < CACHE_TTL) return hit.list;
   } catch { /* sem cache */ }
 
-  // Caixa (bbox) é muito mais rápida que "around"; a distância exata é calculada no navegador
-  const dLat = MAX_RADIUS / 111320;
-  const dLon = MAX_RADIUS / (111320 * Math.cos((lat * Math.PI) / 180));
-  const bbox = [lat - dLat, lon - dLon, lat + dLat, lon + dLon].map((n) => n.toFixed(5)).join(",");
-  const query = `[out:json][timeout:12];nwr["amenity"="cafe"](${bbox});out center tags 300;`;
+  const { s, w, n, e } = bboxOf(lat, lon);
+  const bbox = [s, w, n, e].map((x) => x.toFixed(5)).join(",");
+  const query = `[out:json][timeout:25];(node["amenity"="cafe"](${bbox});way["amenity"="cafe"](${bbox}););out center tags 300;`;
 
-  const data = await overpass(query);
-  const list = data.elements.map(parse).filter(Boolean);
-  try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), list })); } catch { /* cheio */ }
-  return list;
+  try {
+    const data = await overpass(query);
+    const list = data.elements.map(parse).filter(Boolean);
+    try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), list })); } catch { /* cheio */ }
+    return list;
+  } catch (err) {
+    console.warn("Overpass indisponível, usando o Nominatim como alternativa.");
+    try {
+      const list = await fetchViaNominatim([lat, lon]);
+      usedFallback = true;
+      return list;
+    } catch { throw err; }
+  }
 }
 
 function parse(el) {
@@ -181,7 +221,7 @@ function render(fit) {
   const list = visible();
   const raio = els.radius.selectedOptions[0].text;
   if (list.length) {
-    setStatus(`${list.length} cafeteria${list.length > 1 ? "s" : ""} em até ${raio} de ${placeLabel}.`);
+    setStatus(`${list.length} cafeteria${list.length > 1 ? "s" : ""} em até ${raio} de ${placeLabel}.${usedFallback ? " Resultados parciais: o servidor principal está indisponível." : ""}`);
   } else if (cafes.some((c) => c.distance <= parseInt(els.radius.value, 10))) {
     setStatus("Nenhuma cafeteria com esses filtros. Poucas têm Wi-Fi ou mesas ao ar livre cadastrados no OpenStreetMap; tente desmarcar.");
   } else {
