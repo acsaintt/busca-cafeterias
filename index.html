@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Busca de Cafeterias</title>
+  <meta name="description" content="Encontre cafeterias perto de você com dados em tempo real do Google Maps.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>☕</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+  <main class="app">
+    <aside class="panel">
+      <header>
+        <h1>Cafeterias perto de você</h1>
+        <form id="search-form" role="search">
+          <input id="query" type="search" placeholder="Bairro, cidade ou endereço" aria-label="Local da busca" autocomplete="off">
+          <button type="submit" class="primary">Buscar</button>
+        </form>
+        <button id="locate" type="button" class="link">Usar minha localização</button>
+
+        <div class="filters">
+          <label><input id="open-now" type="checkbox"> Abertas agora</label>
+          <label>Nota mínima
+            <select id="min-rating">
+              <option value="0">Qualquer</option>
+              <option value="4">4,0+</option>
+              <option value="4.5">4,5+</option>
+            </select>
+          </label>
+          <label>Ordenar
+            <select id="sort">
+              <option value="relevance">Relevância</option>
+              <option value="rating">Melhor nota</option>
+              <option value="reviews">Mais avaliadas</option>
+            </select>
+          </label>
+        </div>
+      </header>
+
+      <p id="status" role="status" aria-live="polite">Digite um local ou use sua localização para começar.</p>
+      <ol id="results"></ol>
+    </aside>
+    <section id="map" aria-label="Mapa das cafeterias"></section>
+  </main>
+
+  <dialog id="key-dialog">
+    <form method="dialog" id="key-form">
+      <h2>Chave da API do Google Maps</h2>
+      <p>Cole sua chave abaixo. Ela fica salva só neste navegador. Veja no README como criá-la.</p>
+      <input id="key-input" type="text" placeholder="AIza..." required autocomplete="off">
+      <button type="submit" class="primary">Salvar chave</button>
+    </form>
+  </dialog>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
