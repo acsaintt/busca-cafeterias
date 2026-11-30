@@ -1,25 +1,30 @@
 # ☕ Busca de Cafeterias
 
-Mecanismo de busca de cafeterias em **JavaScript puro** (sem build, sem dependências no código), usando dados abertos e **100% gratuito**: sem chave de API, sem cartão de crédito.
+> Descubra cafeterias perto de você em segundos. Sem chave de API, sem cadastro e sem cartão de crédito.
 
-## Tecnologias
+🔗 **[Testar online](https://acsaintt.github.io/busca-cafeterias/)**
 
-- [Leaflet](https://leafletjs.com/) — mapa interativo
-- [OpenStreetMap](https://www.openstreetmap.org/) — mapa e dados de cafeterias
-- [Nominatim](https://nominatim.org/) — converte endereço digitado em coordenadas
-- [Overpass API](https://overpass-api.de/) — consulta as cafeterias mapeadas em volta do ponto
+Digite um bairro, uma cidade ou um endereço, ou use sua localização, e veja as cafeterias mapeadas em volta no mapa e em uma lista, da mais próxima para a mais distante. O projeto é feito em **JavaScript puro**, sem build nem framework, e usa apenas serviços gratuitos e dados abertos.
 
-## Funcionalidades
+## ✨ Destaques
 
-- Busca por bairro, cidade ou endereço
-- Busca pela sua localização atual
-- Raio de 1, 2,5 ou 5 km
-- Mapa com marcadores sincronizados com a lista
-- Filtros: Wi-Fi e mesas ao ar livre
-- Ordenação por distância ou nome
-- Tema claro/escuro automático
+- 📍 Busca por endereço ou pela sua localização atual
+- 🗺️ Mapa interativo com marcadores ligados à lista
+- 📏 Raio de 1, 2,5 ou 5 km
+- 📶 Filtros de Wi-Fi e mesas ao ar livre
+- 🔤 Ordenação por distância ou nome
+- 🌗 Tema claro e escuro automático
+- ⚡ Cache local para repetir buscas na hora
+- 🔓 100% gratuito e sem chave de API
 
-## Como rodar
+## 🛠️ Tecnologias
+
+- [Leaflet](https://leafletjs.com/): mapa interativo
+- [OpenStreetMap](https://www.openstreetmap.org/): mapa e dados
+- [Nominatim](https://nominatim.org/): transforma endereço em coordenadas
+- [Overpass API](https://overpass-api.de/): consulta as cafeterias mapeadas
+
+## 🚀 Como rodar
 
 Sirva a pasta com qualquer servidor estático:
 
@@ -31,25 +36,25 @@ python3 -m http.server 8000
 
 Abra `http://localhost:8000`. Não é preciso configurar nada.
 
-## Publicar no GitHub Pages
+## 🌐 Publicar no GitHub Pages
 
 *Settings → Pages → Deploy from a branch → `main` / `(root)`*.
 
-## Observações
+## 📌 Observações
 
 - Os dados são colaborativos: nem toda cafeteria está mapeada e nem todas têm horário, Wi-Fi ou site cadastrados.
-- Os serviços públicos do Nominatim e do Overpass têm limites de uso justo. Este projeto é leve e pensado para uso pessoal ou de portfólio. Para alto tráfego, use servidores próprios.
+- Os serviços públicos do Nominatim e do Overpass têm limites de uso justo. Se o servidor principal estiver ocupado, o app usa uma alternativa com resultados parciais.
 - Quer melhorar os dados? Adicione ou corrija cafeterias em [openstreetmap.org](https://www.openstreetmap.org/).
 
-## Estrutura
+## 📁 Estrutura
 
 ```
 index.html
 src/
-  app.js
-  style.css
+  app.js      # busca, filtros e renderização
+  style.css   # estilos
 ```
 
-## Licença
+## 📄 Licença
 
 MIT. Dados © colaboradores do OpenStreetMap (ODbL).
