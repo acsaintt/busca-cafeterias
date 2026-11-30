@@ -2,6 +2,8 @@
 
 > Descubra cafeterias perto de você em segundos. Sem chave de API, sem cadastro e sem cartão de crédito.
 ![Screenshot do app](docs/screenshot.png)
+
+
 🔗 **[Testar online](https://acsaintt.github.io/busca-cafeterias/)**
 
 Digite um bairro, uma cidade ou um endereço, ou use sua localização, e veja as cafeterias mapeadas em volta no mapa e em uma lista, da mais próxima para a mais distante. O projeto é feito em **JavaScript puro**, sem build nem framework, e usa apenas serviços gratuitos e dados abertos.
